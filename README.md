@@ -71,7 +71,7 @@ Live checks create and revoke fictional credentials through the actual Registry,
 
 ## Hosting and submission
 
-Vercel runs the frontend and `api/index.js` same-origin proxy. A persistent container host runs the single API process, private official Registry, and private blockchain. See [hosting configuration](docs/HOSTING.md) and [account setup and limitations](docs/DEPLOYMENT.md). Demo shortcuts are disabled in managed/production hosting. The hosted API still needs Railway GitHub authorization; a public frontend alone does not demonstrate successful issuance.
+Vercel runs the frontend and `api/index.js` same-origin proxy. A persistent container host runs the single API process, private official Registry, and private blockchain. See [hosting configuration](docs/HOSTING.md) and [account setup and limitations](docs/DEPLOYMENT.md). Demo shortcuts are disabled in managed/production hosting. The hosted API is deployed on Railway and the complete hosted issuance/verification/revocation flow has passed through Vercel. Use private administrator/issuer credentials; public demo passwords are intentionally rejected online.
 
 Production container authentication supports administrator and issuer accounts with salted password hashes. The complete local student demonstration is available; hosted student provisioning requires the optional Supabase setup. Supabase mode supports verified student emails and issuer email invitations. Do not claim email delivery or a completed public pilot without testing it.
 

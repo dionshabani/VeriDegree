@@ -3,10 +3,10 @@
 ## Choose one deployment mode
 
 1. Local demonstration: `docker compose up --build -d`, or the Docker-free setup in README. Public demo passwords are permitted only here. All-in-one compose exposes only localhost:5173.
-2. Managed containers plus Vercel (configured hosting architecture): Vercel proxies to one persistent Node API replica, which accesses a private Registry and private blockchain. Follow HOSTING.md. Railway's GitHub integration must be granted access to this private repository before the API image can build.
+2. Managed containers plus Vercel (configured hosting architecture): Vercel proxies to one persistent Node API replica, which accesses a private Registry and private blockchain. Follow HOSTING.md. The repository is public and Railway is connected to its master branch; API-related pushes deploy automatically.
 3. Optional Supabase mode: set SUPABASE_URL and SUPABASE_SECRET_KEY together and apply the committed SQL migration in a dedicated project. The service key stays server-only. Do not combine a Supabase serverless writer with another independent writer to the same Registry: the registration queue coordinates only one process.
 
-The Vercel frontend is published, but hosted issuance cannot be described as functional until the persistent API is deployed and live checks pass. Never expose the unauthenticated Registry or development RPC publicly. A private development chain is sufficient for this PoC; it is not a public mainnet deployment.
+The Vercel frontend and persistent API are deployed. Live hosted login, issuer approval, actual TAR registration, exact-file verification and revocation passed. Never expose the unauthenticated Registry or development RPC publicly. A private development chain is sufficient for this PoC; it is not a public mainnet deployment.
 
 ## Administrator and issuer accounts
 
