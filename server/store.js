@@ -2,7 +2,10 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
-const dataFile = path.resolve(process.env.DATA_DIR || "server/data", "credentials.json");
+const dataFile = path.resolve(
+  process.env.DATA_DIR || "server/data",
+  "credentials.json",
+);
 let writeQueue = Promise.resolve();
 const hasSupabase = Boolean(
   process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY,
@@ -61,7 +64,9 @@ export function saveCredentials(records) {
     .catch(() => {})
     .then(async () => {
       await fs.mkdir(path.dirname(dataFile), { recursive: true });
-      await fs.writeFile(dataFile + ".tmp", JSON.stringify(records, null, 2), { mode: 0o600 });
+      await fs.writeFile(dataFile + ".tmp", JSON.stringify(records, null, 2), {
+        mode: 0o600,
+      });
       await fs.rename(dataFile + ".tmp", dataFile);
     });
   return writeQueue;

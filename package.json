@@ -9,7 +9,10 @@
     "build": "vue-tsc -b && vite build",
     "start": "node server/index.js",
     "vercel-build": "npm run build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "verify": "node scripts/verify.mjs",
+    "test:live": "node scripts/verify-live.mjs",
+    "package:submission": "node scripts/package-submission.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.84.0",

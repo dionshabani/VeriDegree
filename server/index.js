@@ -1,7 +1,12 @@
 import "dotenv/config";
 import express from "express";
 import path from "node:path";
-import { randomUUID, randomBytes, createHash, timingSafeEqual } from "node:crypto";
+import {
+  randomUUID,
+  randomBytes,
+  createHash,
+  timingSafeEqual,
+} from "node:crypto";
 import { z } from "zod";
 import { parse } from "csv-parse/sync";
 import {
@@ -41,9 +46,17 @@ app.disable("x-powered-by");
 app.get("/healthz", (_req, res) => res.json({ ready: true }));
 app.use("/api", (req, res, next) => {
   if (process.env.PROXY_KEY) {
-    const supplied = Buffer.from(String(req.headers["x-veridegree-proxy-key"] || ""));
+    const supplied = Buffer.from(
+      String(req.headers["x-veridegree-proxy-key"] || ""),
+    );
     const expected = Buffer.from(process.env.PROXY_KEY);
-    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return res.status(403).json({ message: "Use the VeriDegree website to access this service." });
+    if (
+      supplied.length !== expected.length ||
+      !timingSafeEqual(supplied, expected)
+    )
+      return res.status(403).json({
+        message: "Use the VeriDegree website to access this service.",
+      });
   }
   next();
 });
@@ -57,15 +70,20 @@ app.use((req, res, next) => {
     const allowed = new Set(
       [
         process.env.PUBLIC_APP_URL,
+        ...(process.env.PUBLIC_APP_ORIGINS || "")
+          .split(",")
+          .map((origin) => origin.trim())
+          .filter(Boolean),
         ...(!process.env.VERCEL && process.env.NODE_ENV !== "production"
           ? ["http://localhost:5173", "http://127.0.0.1:5173"]
           : []),
       ].filter(Boolean),
     );
-    if (
-      !allowed.has(req.headers.origin) &&
-      new URL(req.headers.origin).host !== req.headers.host
-    )
+    let sameHost = false;
+    try {
+      sameHost = new URL(req.headers.origin).host === req.headers.host;
+    } catch {}
+    if (!allowed.has(req.headers.origin) && !sameHost)
       return res
         .status(403)
         .json({ message: "Cross-origin request rejected." });
@@ -510,7 +528,7 @@ app.get(
       r.shares?.some((s) => s.tokenHash === hash(token.data)),
     );
     const share = record?.shares.find((s) => s.tokenHash === hash(token.data));
-    if (!share || share.disabled || Date.parse(share.expiresAt) < Date.now())
+    if (!share || share.disabled || !(Date.parse(share.expiresAt) > Date.now()))
       return res.status(404).json({
         outcome: "not_found",
         message: "This sharing link is unavailable or has expired.",
@@ -519,9 +537,12 @@ app.get(
       const tar = await readTar(record.tarId);
       const computedChecksum = checksum(tar.data);
       const onChainChecksum = await chainChecksum(tar);
-      const authentic = [tar.checksum, onChainChecksum].every(
-        (c) => String(c).toLowerCase() === computedChecksum.toLowerCase(),
-      );
+      const authentic =
+        tar.id === record.tarId &&
+        tar.data.credentialId === record.credentialId &&
+        [tar.checksum, onChainChecksum].every(
+          (c) => String(c).toLowerCase() === computedChecksum.toLowerCase(),
+        );
       const outcome = !authentic
         ? "tampered"
         : tar.data.status === "revoked"
@@ -621,6 +642,9 @@ if (!process.env.VERCEL) {
       : res.sendFile(path.resolve("dist/index.html")),
   );
 }
+app.use("/api", (_req, res) =>
+  res.status(404).json({ message: "API route not found." }),
+);
 app.use((error, _req, res, _next) => {
   const status = error instanceof z.ZodError ? 400 : error.status || 502;
   res.status(status).json({

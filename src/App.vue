@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, onUnmounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import {
   Award,
@@ -14,13 +14,21 @@ const open = ref(false),
   registry = ref(false),
   router = useRouter();
 const route = useRoute();
-onMounted(async () => {
+let healthTimer: ReturnType<typeof setInterval> | undefined;
+async function checkHealth() {
   try {
     registry.value = (
       await fetch("/api/health").then((r) => r.json())
     ).reachable;
-  } catch {}
+  } catch {
+    registry.value = false;
+  }
+}
+onMounted(() => {
+  void checkHealth();
+  healthTimer = setInterval(checkHealth, 20000);
 });
+onUnmounted(() => clearInterval(healthTimer));
 async function logout() {
   await signOut();
   router.push("/login");

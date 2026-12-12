@@ -1,35 +1,29 @@
 # Deployment and account setup
 
-## Current state
+## Choose one deployment mode
 
-The local app is functional at http://localhost:5173. The .NET Compellio Registry and persistent Ganache chain run without Docker. There is no public deployment yet. The Vercel and Railway connections must be authorized by the account owner before they can be used from this chat. No unrelated Supabase project has been modified.
+1. Local demonstration: `docker compose up --build -d`, or the Docker-free setup in README. Public demo passwords are permitted only here. All-in-one compose exposes only localhost:5173.
+2. Managed containers plus Vercel (configured hosting architecture): Vercel proxies to one persistent Node API replica, which accesses a private Registry and private blockchain. Follow HOSTING.md. Railway's GitHub integration must be granted access to this private repository before the API image can build.
+3. Optional Supabase mode: set SUPABASE_URL and SUPABASE_SECRET_KEY together and apply the committed SQL migration in a dedicated project. The service key stays server-only. Do not combine a Supabase serverless writer with another independent writer to the same Registry: the registration queue coordinates only one process.
 
-## Authentication
+The Vercel frontend is published, but hosted issuance cannot be described as functional until the persistent API is deployed and live checks pass. Never expose the unauthenticated Registry or development RPC publicly. A private development chain is sufficient for this PoC; it is not a public mainnet deployment.
 
-Administrators can create issuers from **Issuer approvals > Add issuer** using name, email, and institution. New accounts always start pending approval. In local demo mode, a random password is shown once and only its salted scrypt hash is saved under ignored `server/data/issuers.json`; the account and approval state survive restarts. In Supabase mode, the server sends an invitation and assigns the fixed issuer role through app_metadata. Configure `PUBLIC_APP_URL` and add `<PUBLIC_APP_URL>/activate` to Supabase Auth's allowed redirect URLs. The invited user follows the email link and sets a password of at least 12 characters on `/activate`, then signs in. Approval is still required before issuance. This session has tested local account creation; actual Supabase email delivery requires the deployed project's mail configuration.
+## Administrator and issuer accounts
 
-Local development without Supabase uses three clearly labeled demo accounts: issuer@veridegree.local, student@veridegree.local, admin@veridegree.local. All use VeriDegreeDemo2026!, and the login page has demo shortcuts. Sessions use random tokens in HttpOnly SameSite cookies; tokens expire after one hour and logout invalidates them. Demo mode is disabled on Vercel and when NODE_ENV=production.
+Managed hosting requires DATA_DIR on a persistent volume, MANAGED_LOCAL_AUTH=true, BOOTSTRAP_ADMIN_EMAIL, and a private BOOTSTRAP_ADMIN_PASSWORD of at least 24 characters. No built-in demo accounts are accepted in that mode, even if NODE_ENV is accidentally omitted. Store the bootstrap password in the hosting provider's encrypted configuration, not the repository.
 
-Production uses Supabase Auth password sign-in and a fresh server getUser check on each request. Only app_metadata is trusted for authorization. Provision users through Supabase's administrative workflow after independently checking the institution contact. Disable public signup if using only invited users. Configure email delivery and password recovery in Supabase for real accounts.
+An administrator uses Issuer approvals > Add issuer to provision an account. Verify institutional authority independently before approval. New issuers start pending; the generated password appears once, and only its salted scrypt hash is persisted. Suspension is checked on existing sessions. Sessions expire after one hour and are cleared on server restart. This PoC does not implement account recovery in managed mode; administrators must retain their hosting access and back up their persistent data.
 
-Assign an administrator app_metadata.role=admin through a trusted project administrator. An issuer needs app_metadata.role=issuer, app_metadata.institution set to its verified institution name, and app_metadata.approved=false initially. The VeriDegree administrator then approves or suspends the issuer from Issuer approvals. Students need a verified account email matching the studentEmail recorded by the issuer. Students cannot change account role, institution, or approval state through this app. There is no self-service university approval.
+## Optional Supabase accounts
 
-## Vercel UI/API
+Use app_metadata, never user_metadata, for trusted role/institution/approval values. Provision an administrator with role=admin through the trusted Supabase administration interface. Issuers need role=issuer, institution, and approved=false initially. The app administrator approves them after verifying authority. Students need a verified email matching the credential's studentEmail. Disable public signup for an invitation-only pilot. Configure email delivery, recovery and the PUBLIC_APP_URL/activate redirect allowlist before testing invitations.
 
-Import the repository, build with npm run build, and use dist as the output directory. api/[...path].js exports the Express function. Set SUPABASE*URL, SUPABASE_SECRET_KEY, REGISTRY_API_URL, BLOCKCHAIN_RPC_URL, and PUBLIC_APP_URL. Keys are server-only and must not use a VITE* prefix. Set PUBLIC_APP_URL to the exact HTTPS origin used by visitors so origin checks and PDF QR links agree.
+Issuer invitations set the issuer role and deliver an email link; the user sets a password of at least 12 characters. Actual mail delivery and student provisioning depend on the project's Auth configuration and have not been validated against a live Supabase project. The SQL table uses RLS with no browser-role access.
 
-Run the committed credentials SQL schema in a dedicated Supabase project. RLS is enabled; anon/authenticated roles cannot access the table. The server secret key must be kept only in server environment configuration. Hosted storage and production Auth have not been tested with real account credentials in this session.
+## Origins, persistence, and recovery
 
-## Registry and blockchain
+PUBLIC*APP_URL is the canonical browser origin used in PDFs. Explicit aliases can be added in PUBLIC_APP_ORIGINS (comma separated). Never allow arbitrary cross-origin writes. Vercel BACKEND_ORIGIN points to the HTTPS API domain and PROXY_KEY matches the container secret; neither belongs in VITE* variables. Proxy requests preserve PDF bytes and session cookies.
 
-The local Registry has been upgraded to official v0.0.9 (commit `341ddd7a9b171c89b0411ce63199cb0b41623379`). That release contains the upstream address-prefix fix, so the older workaround described in historical notes is no longer needed. The Compose image is pinned to v0.0.9. Keep the `.runtime/registry-data` and `.runtime/chain` directories when updating the source/binaries.
+Back up API data, Registry data and blockchain state together. Registration and local persistence span two systems: a crash or timeout can leave an anchored TAR without application metadata. Inspect the Registry and reconcile before retrying; exactly-once issuance is not claimed. Keep one API replica and one Registry writer. Do not delete volumes to fix a temporary failure.
 
-Host the official Registry and a persistent blockchain node on a service supporting persistent disk, or use an EVM testnet RPC with a funded test wallet. Preserve both registry files and chain state together. Apply the documented double-0x address normalization correction for Registry updates. Configure a private/authenticated connection to the Registry: its default upstream API has no issuer authentication, so making it freely public would bypass the application's controls and expose raw off-chain records.
-
-Before a multi-instance Vercel rollout, move writes behind a single durable worker/queue or add distributed locking. The current in-process queue serializes a single local instance; it does not coordinate independent serverless instances. Registry registration plus database persistence spans two systems and is not atomic. A timeout can leave an anchored TAR without application metadata. Inspect the Registry and reconcile before retrying a failed issuance. Do not advertise exactly-once issuance.
-
-## Functional verification
-
-Run npm run build and npm test. With local services running, node scripts/smoke.mjs exercises live issuance, direct chain verification, authorization, approval suspension, issuer spoof prevention, student access, PDF generation, revocation, link disabling, quoted CSV preview/import, and logout. It creates fictional demo records and saves a sample certificate under ignored tmp/pdfs/.
-
-The public verifier accepts consent links only. Previously shared credential-ID URLs no longer disclose data. A valid checksum on a revoked credential displays Revoked, not Valid. Downloaded PDFs show status at download and point readers back to the current online status; sharing links may expire or be disabled.
+Run npm run verify, then npm run test:live against local services. Live checks create fictional credentials and modify approval state temporarily. Do not run demo-account smoke tests against a real institution's deployment. Trial cloud credits expire; arrange durable hosting before expecting the judges to use an online demo.

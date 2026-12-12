@@ -1,77 +1,82 @@
 # VeriDegree
 
-## Jury demonstration
+Academic credential issuance and independent verification for BlockJump Challenge 1 — Certifications. Built with Vue 3, TypeScript, Express, the official Compellio Registry v0.0.9, and an Ethereum development blockchain. No Registry or blockchain responses are simulated.
 
-Open **http://localhost:5173/demo** for the interactive Diploma Fraud Challenge. Issue a fictional credential, edit a copy, verify exact PDF bytes against a separate Compellio TAR, and revoke the award while preserving its history. Use `npm run demo` for the stable presentation server. See [the two-minute walkthrough](docs/JURY-DEMO.md). Validate with `node scripts/demo-smoke.mjs` while the Registry and local chain are running.
+## Run the complete demonstration
 
-Competition-ready proof of concept for BlockJump Challenge 1. Universities issue academic credentials through the Compellio Registry API; students share a QR/link; employers independently retrieve the TAR and compare its canonical payload hash to the registered checksum.
+With Docker Engine/Desktop and Docker Compose available:
 
-## Run locally
+```sh
+git clone https://github.com/dionshabani/VeriDegree.git
+cd VeriDegree
+docker compose up --build -d
+```
 
-### Docker-free setup on this machine
+Open **http://localhost:5173/demo**. First startup downloads images and builds the application; allow time for the Registry and chain to start. The app, Registry, and blockchain all have persistent named volumes. `docker compose down` stops them without deleting data. Keep all three volumes together. The HTTP port is bound to your local computer. This compose file intentionally enables demonstration accounts; use the production instructions for a public host.
 
-The official Compellio Registry now runs **v0.0.9**, commit `341ddd7a9b171c89b0411ce63199cb0b41623379`, built without local source changes using portable .NET 8 at `D:\VeriDegreeRuntime\dotnet`. Its source is in ignored `.runtime/DCAP.Web-v0.0.9`, binaries in `.runtime/registry-bin-v0.0.9`, and persistent records remain in `.runtime/registry-data`.
+Sign in at `/login`:
 
-Start each service in a separate terminal from this project:
+| Role              | Email                    | Password            |
+| ----------------- | ------------------------ | ------------------- |
+| Administrator     | admin@veridegree.local   | VeriDegreeDemo2026! |
+| University issuer | issuer@veridegree.local  | VeriDegreeDemo2026! |
+| Student           | student@veridegree.local | VeriDegreeDemo2026! |
+
+Use fictional data. The development wallet is publicly known and must never receive real funds. A blockchain match proves record integrity, not that a university is accredited or that a person earned an award.
+
+## Run without Docker
+
+Requires Node.js 22+, Git, and .NET 8 SDK. From the repository root:
+
+```sh
+npm ci
+```
+
+On Windows PowerShell, build the exact upstream release with `./scripts/setup-registry.ps1`. Start these in three terminals:
 
 ```powershell
 node scripts/local-chain.mjs
 ./scripts/start-registry.ps1
-npm run dev
+npm run demo
 ```
 
-The chain persists in `.runtime/chain`; keep it together with `.runtime/registry-data` and `server/data/credentials.json`. The chain is a local development blockchain, not a public network. Its public development wallet must never receive real funds.
+If .NET is portable, pass its executable with `./scripts/setup-registry.ps1 -DotnetPath 'C:/path/to/dotnet.exe'` and put its directory on PATH before starting the Registry. The startup script also supports this machine's existing portable SDK location. No `.env` is required for local defaults. Optional configuration is documented in `.env.example`; never commit a populated `.env`.
 
-The official v0.0.9 release includes the address-prefix update fix announced by the organizers for v0.0.8 and later. No local patch is required. The previous patched checkout and binaries are retained only for rollback. Payloads sent by VeriDegree are canonical JSON. Verification retrieves the TAR and independently calls `getChecksum(version - 1)` on the configured blockchain RPC. The Docker alternative is pinned to `ghcr.io/compellio/dcap-web:v0.0.9`.
+Alternatively, run only the infrastructure with `docker compose -f registry/docker-compose.yml up -d`, then `npm ci` and `npm run demo`. Do not run both compose stacks or two local chains simultaneously. Local services use ports 5173, 8787, 6060, and 8545.
 
-For Vercel, also set `BLOCKCHAIN_RPC_URL` to the RPC for the Registry's chain. Localhost services are not reachable from Vercel. A public deployment still requires hosting the Registry and its persistent data separately.
+## Demonstrate the workflows
 
-### Docker alternative
+- Administrator: add an issuer, verify their institutional authority, approve or suspend them. Generated issuer passwords are shown once; new issuers cannot issue until approved.
+- Issuer: issue a credential or preview/import CSV records, generate a sharing link and QR PDF, revoke an award with a reason.
+- Student: open assigned credentials, share a time-limited link, disable a link, download a QR certificate. The demo student's fixtures and email mapping are available locally.
+- Employer: open the graduate's link without an account. The app retrieves the real TAR, canonicalizes its payload, computes SHA-256, and directly calls the TAR contract's `getChecksum` function. Revoked, changed, expired, and unavailable states remain distinct.
+- Jury demo `/demo`: register an academic TAR and a second TAR for the exact PDF, edit a candidate copy, test original/changed bytes, and revoke while keeping history. See [the two-minute script](docs/JURY-DEMO.md).
 
-1. Install Docker Desktop and start the official Registry stack:
+Registry API versions start at one; contract checksum indices start at zero. Writes are serialized by a single API process because the Registry does not support parallel registrations. Credential contents remain off-chain; the contract stores the proof. Public sharing omits the student ID, and random sharing tokens are stored as hashes.
 
-   ```bash
-   docker compose -f registry/docker-compose.yml up -d
-   ```
+## Verify the code
 
-2. Install and run VeriDegree:
+```sh
+npm ci
+npm run verify
+```
 
-   ```bash
-   npm install
-   npm run dev
-   ```
+This runs automated tests and the production frontend build, stopping on the first failure. With the three local services running:
 
-3. Open `http://localhost:5173`. Registry Swagger is available at `http://localhost:6060/swagger`.
+```sh
+npm run test:live
+```
 
-Copy `.env.example` to `.env` to change the API URL. VeriDegree never treats an unreachable Registry as successful verification. Registry registrations are serialized because the official guide states parallel registrations are unsupported.
+Live checks create and revoke fictional credentials through the actual Registry, compare on-chain proofs, exercise issuer/student/admin permissions, CSV import, sharing, and original/modified PDFs. To test the all-in-one Docker stack, set `TEST_BASE_URL=http://localhost:5173` before running the live checks. Test artifacts go to ignored `tmp/`.
 
-## Architecture
+## Hosting and submission
 
-- `src/` — Vue 3, TypeScript, responsive issuer and public verifier UI
-- `server/` — Express boundary for input validation, local metadata, Registry proxy, JCS/SHA-256 verification
-- `registry/docker-compose.yml` — official DCAP.Web, Anvil and Otterscan topology
+Vercel runs the frontend and `api/index.js` same-origin proxy. A persistent container host runs the single API process, private official Registry, and private blockchain. See [hosting configuration](docs/HOSTING.md) and [account setup and limitations](docs/DEPLOYMENT.md). Demo shortcuts are disabled in managed/production hosting. The hosted API still needs Railway GitHub authorization; a public frontend alone does not demonstrate successful issuance.
 
-Personal credential data is stored by the Registry off-chain. The TAR smart contract holds the proof. Local metadata in `server/data/credentials.json` exists only to populate the issuer workspace and can later be replaced with a production database.
+Production container authentication supports administrator and issuer accounts with salted password hashes. The complete local student demonstration is available; hosted student provisioning requires the optional Supabase setup. Supabase mode supports verified student emails and issuer email invitations. Do not claim email delivery or a completed public pilot without testing it.
 
-## Deploy to Vercel
+The [submission checklist](docs/SUBMISSION-CHECKLIST.md) covers the official report, repository access, recorded video, and final submission. A demo script is not a recorded video. [The pilot plan](docs/PILOT-PLAN.md) describes proposed users, buyer, rollout, and targets, not established partnerships. See [validation results and limits](docs/VALIDATION.md). After committing the final source, `npm run package:submission` creates `output/VeriDegree-submission.zip` and its SHA-256 checksum from committed files only.
 
-The UI and API are Vercel-compatible. Production persistence uses Supabase; the JSON file is only a local-development fallback.
+## Source and runtime data
 
-1. Create a Supabase project and run `supabase/migrations/20261129000000_create_credentials.sql` in its SQL editor.
-2. Deploy the official Compellio Registry stack to a Docker-capable host with persistent storage and an Ethereum-compatible RPC. Vercel cannot run the Registry containers.
-3. Import this repository into Vercel and configure these environment variables:
-
-   - `REGISTRY_API_URL` — public HTTPS URL ending in `/api/v1/TAR`
-   - `SUPABASE_URL` — project URL from Supabase Connect
-   - `SUPABASE_SECRET_KEY` — server-only `sb_secret_...` key; never prefix it with `VITE_`
-   - `PUBLIC_APP_URL` — final Vercel domain
-
-4. Deploy. Vercel builds the Vue frontend into `dist` and serves the Express API through `api/[...path].js`.
-
-The Supabase table has RLS enabled and grants no browser-role access. Authentication, issuer approval, and per-user credential authorization are implemented. See [deployment and account setup](docs/DEPLOYMENT.md) for production provisioning and remaining hosting requirements, and [the proposed Kosovo pilot](docs/PILOT-PLAN.md) for adoption planning.
-
-## New application workflows
-
-Open `/login` and use a local demo role. Issuers issue credentials and preview/import up to 25 CSV rows. The institution comes from the approved account, not user input. Students sign in to see their assigned credentials, create links expiring in 7/30/90 days, disable links, and download English/Albanian PDF certificates with verification QR codes. Administrators approve or suspend issuer accounts. The employer verifier distinguishes valid, revoked, tampered, missing/expired, and unavailable states and does not expose student IDs.
-
-Use the sidebar language selector for English/Albanian. Credential facts such as qualification titles retain the language supplied by the university. Existing demo credentials remain available to the demo student; short credential IDs no longer permit public lookup.
+All application source, tests, lockfile, CI, setup scripts, Dockerfiles and configuration are included. Secrets, credentials, generated files, dependencies and blockchain/Registry state are intentionally excluded. See [reproducibility and upstream licensing](docs/REPOSITORY.md). Compellio Registry is downloaded separately from its official GPL-3.0 repository; its implementation is not original VeriDegree code.

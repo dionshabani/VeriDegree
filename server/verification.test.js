@@ -40,6 +40,7 @@ beforeEach(() => {
     version: 1,
     checksum: "0xabc",
     data: {
+      credentialId: "VD-TEST",
       status: "active",
       holder: { name: "Test graduate", studentId: "PRIVATE-STUDENT-ID" },
     },
@@ -91,6 +92,38 @@ it("does not verify expired links", async () => {
 it("does not verify disabled links", async () => {
   state.records[0].shares[0].disabled = true;
   expect((await verify()).data.outcome).toBe("not_found");
+});
+it("rejects links with invalid expiration dates", async () => {
+  state.records[0].shares[0].expiresAt = "invalid";
+  expect((await verify()).res.status).toBe(404);
+});
+it("rejects substitution with a different valid TAR", async () => {
+  state.tar.id = "urn:tar:other";
+  expect((await verify()).data.outcome).toBe("tampered");
+});
+it("rejects a mismatched credential identity even with matching checksums", async () => {
+  state.tar.data.credentialId = "VD-OTHER";
+  expect((await verify()).data.outcome).toBe("tampered");
+});
+it("rejects malformed origins and invalid login input without server errors", async () => {
+  expect(
+    (
+      await fetch(base + "/api/login", {
+        method: "POST",
+        headers: { origin: "null", "content-type": "application/json" },
+        body: "{}",
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await fetch(base + "/api/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      })
+    ).status,
+  ).toBe(400);
 });
 it("does not classify outages as tampering", async () => {
   state.fail = true;

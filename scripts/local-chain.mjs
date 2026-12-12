@@ -13,7 +13,12 @@ await server.listen(8545, "127.0.0.1");
 console.log(
   "Persistent local Ethereum chain ready on 127.0.0.1:8545 (chain 31337)",
 );
-process.on("SIGINT", async () => {
+let closing = false;
+async function shutdown() {
+  if (closing) return;
+  closing = true;
   await server.close();
   process.exit(0);
-});
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

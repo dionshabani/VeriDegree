@@ -13,7 +13,7 @@ Deadline: Sunday 13 December 2026, 23:59 CET. Solo applicants are accepted, must
 
 ## Technical assessment
 
-The existing app integrates the real Registry API for registration, retrieval, and updates. Verification canonicalizes JSON, computes SHA-256, and independently reads the checksum from the TAR contract. Contract indices start at zero while Registry API versions start at one. Registrations are serialized. Local smoke scripts cover issuance, proof comparison, PDF changes, and revocation. Fourteen automated tests passed before publication.
+The existing app integrates the real Registry API for registration, retrieval, and updates. Verification canonicalizes JSON, computes SHA-256, and independently reads the checksum from the TAR contract. Contract indices start at zero while Registry API versions start at one. Registrations are serialized. Local smoke scripts cover issuance, proof comparison, PDF changes, and revocation. The final validation suite has 27 automated tests; see VALIDATION.md for tested workflows and limits.
 
 The public Vercel frontend is built, but hosted issuance is not ready: Railway cannot access the private GitHub repository, so the Node API is not deployed. The official Registry v0.0.9 and a private development blockchain run on Railway with persistent volumes. A fresh end-to-end hosted test must pass before describing the online PoC as working. Local operation remains the fallback for recording the demo.
 

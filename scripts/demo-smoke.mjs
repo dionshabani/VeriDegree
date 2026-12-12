@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
-const base = "http://127.0.0.1:8787";
+const base = process.env.TEST_BASE_URL || "http://127.0.0.1:8787";
 async function call(path, options = {}) {
   const res = await fetch(base + path, options);
   const data = await res.json();

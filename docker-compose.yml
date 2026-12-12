@@ -1,0 +1,52 @@
+name: veridegree-demo
+services:
+  app:
+    build: .
+    ports: ["127.0.0.1:5173:8787"]
+    environment:
+      NODE_ENV: development
+      PORT: 8787
+      DATA_DIR: /data
+      PUBLIC_APP_URL: http://localhost:5173
+      REGISTRY_API_URL: http://registry:8080/api/v1/TAR
+      BLOCKCHAIN_RPC_URL: http://chain:8545
+    volumes: ["app-data:/data"]
+    depends_on: [registry, chain]
+    restart: unless-stopped
+  registry:
+    image: ghcr.io/compellio/dcap-web:v0.0.9
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      DCAP__StoragePath: /data/
+      DCAP__BlockchainUrl: http://chain:8545
+      DCAP__BlockchainId: "31337"
+      DCAP__PrivateKey: "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+      DCAP__UriPrefix: http://registry:8080/api/v1/TAR/
+    volumes: ["registry-data:/data"]
+    depends_on: [chain]
+    restart: unless-stopped
+  chain:
+    image: ghcr.io/foundry-rs/foundry:stable
+    user: root
+    entrypoint: ["anvil"]
+    command:
+      [
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8545",
+        "--chain-id",
+        "31337",
+        "--state",
+        "/data/anvil.json",
+        "--state-interval",
+        "5",
+      ]
+    volumes: ["chain-data:/data"]
+    stop_grace_period: 30s
+    restart: unless-stopped
+volumes:
+  app-data:
+  registry-data:
+  chain-data:

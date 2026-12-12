@@ -11,11 +11,36 @@ import { createClient } from "@supabase/supabase-js";
 
 const sessions = new Map();
 const demoEnabled =
-  !process.env.VERCEL && !supabase && process.env.NODE_ENV !== "production";
-const managedLocal = !process.env.VERCEL && !supabase && process.env.MANAGED_LOCAL_AUTH === "true";
+  !process.env.VERCEL &&
+  !supabase &&
+  process.env.MANAGED_LOCAL_AUTH !== "true" &&
+  process.env.NODE_ENV !== "production";
+const managedLocal =
+  !process.env.VERCEL && !supabase && process.env.MANAGED_LOCAL_AUTH === "true";
 const localAuth = demoEnabled || managedLocal;
-if (managedLocal && (!process.env.DATA_DIR || !process.env.BOOTSTRAP_ADMIN_EMAIL || (process.env.BOOTSTRAP_ADMIN_PASSWORD || "").length < 24)) throw new Error("Managed hosting requires persistent DATA_DIR and private administrator credentials (24+ characters).");
-const managedAdmin = managedLocal ? { id: "hosted-admin", email: process.env.BOOTSTRAP_ADMIN_EMAIL.toLowerCase(), role: "admin", approved: true, salt: "veridegree-managed-bootstrap", passwordHash: scryptSync(process.env.BOOTSTRAP_ADMIN_PASSWORD, "veridegree-managed-bootstrap", 64).toString("hex") } : null;
+if (
+  managedLocal &&
+  (!process.env.DATA_DIR ||
+    !process.env.BOOTSTRAP_ADMIN_EMAIL ||
+    (process.env.BOOTSTRAP_ADMIN_PASSWORD || "").length < 24)
+)
+  throw new Error(
+    "Managed hosting requires persistent DATA_DIR and private administrator credentials (24+ characters).",
+  );
+const managedAdmin = managedLocal
+  ? {
+      id: "hosted-admin",
+      email: process.env.BOOTSTRAP_ADMIN_EMAIL.toLowerCase(),
+      role: "admin",
+      approved: true,
+      salt: "veridegree-managed-bootstrap",
+      passwordHash: scryptSync(
+        process.env.BOOTSTRAP_ADMIN_PASSWORD,
+        "veridegree-managed-bootstrap",
+        64,
+      ).toString("hex"),
+    }
+  : null;
 const demoPassword = scryptSync(
   "VeriDegreeDemo2026!",
   "veridegree-local-demo",
@@ -44,7 +69,8 @@ const demoUsers = [
 ];
 const attempts = new Map();
 const issuerFile =
-  process.env.VD_ISSUERS_FILE || path.resolve(process.env.DATA_DIR || "server/data", "issuers.json");
+  process.env.VD_ISSUERS_FILE ||
+  path.resolve(process.env.DATA_DIR || "server/data", "issuers.json");
 let accountQueue = Promise.resolve();
 async function localIssuers() {
   try {
@@ -59,11 +85,16 @@ function localProfile(user) {
   return safe;
 }
 async function localUser(idOrEmail) {
-  return [...(demoEnabled ? demoUsers : managedAdmin ? [managedAdmin] : []), ...(await localIssuers())].find(
-    (user) => user.id === idOrEmail || user.email === idOrEmail,
-  );
+  return [
+    ...(demoEnabled ? demoUsers : managedAdmin ? [managedAdmin] : []),
+    ...(await localIssuers()),
+  ].find((user) => user.id === idOrEmail || user.email === idOrEmail);
 }
-export const authMode = demoEnabled ? "local-demo" : managedLocal ? "local-managed" : "supabase";
+export const authMode = demoEnabled
+  ? "local-demo"
+  : managedLocal
+    ? "local-managed"
+    : "supabase";
 export function sessionCookie(token, age = 3600) {
   return `vd_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}${process.env.VERCEL || process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
 }
@@ -82,6 +113,23 @@ function profile(user) {
   };
 }
 export async function login(req) {
+  if (
+    typeof req.body?.email !== "string" ||
+    req.body.email.length > 254 ||
+    typeof req.body?.password !== "string" ||
+    req.body.password.length > 128
+  )
+    throw Object.assign(new Error("Enter a valid email and password."), {
+      status: 400,
+    });
+  for (const [key, attempt] of attempts)
+    if (attempt.until <= Date.now()) attempts.delete(key);
+  for (const [token, session] of sessions)
+    if (session.expires <= Date.now()) sessions.delete(token);
+  if (attempts.size >= 10000 || sessions.size >= 10000)
+    throw Object.assign(new Error("Sign-in is busy. Please try again later."), {
+      status: 429,
+    });
   const email = String(req.body.email || "")
     .toLowerCase()
     .trim();
@@ -349,9 +397,9 @@ export async function approveIssuer(id, approved) {
     const job = accountQueue
       .catch(() => {})
       .then(async () => {
-        const builtin = demoUsers.find(
-          (u) => u.id === id && u.role === "issuer",
-        );
+        const builtin =
+          demoEnabled &&
+          demoUsers.find((u) => u.id === id && u.role === "issuer");
         if (builtin) {
           builtin.approved = approved;
           return;

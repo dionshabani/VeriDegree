@@ -23,7 +23,11 @@ export async function api<T>(url: string, options?: RequestInit): Promise<T> {
     ...options,
     headers: { "Content-Type": "application/json", ...options?.headers },
   });
-  const body = await response.json().catch(() => ({}));
+  if (!response.headers.get("content-type")?.includes("application/json"))
+    throw new Error(
+      "The credential service is unavailable. Please try again shortly.",
+    );
+  const body = await response.json();
   if (!response.ok)
     throw new Error(body.message || `Request failed (${response.status})`);
   return body;

@@ -36,6 +36,12 @@ function demo(role: string) {
   <section class="page auth-page">
     <div class="eyebrow">VeriDegree</div>
     <h1>{{ t("Sign in") }}</h1>
+    <div v-if="session.error" class="alert error" role="alert">
+      {{ session.error }}
+      <button type="button" class="button secondary" @click="loadSession">
+        {{ t("Retry") }}
+      </button>
+    </div>
     <p class="lead">
       {{ t("Access your credentials and manage who can verify them.") }}
     </p>

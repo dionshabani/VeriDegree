@@ -89,12 +89,32 @@ export async function chainChecksum(tar) {
   ]);
 }
 export async function health() {
-  try {
-    await fetch(baseUrl.replace("/api/v1/TAR", "/swagger"), {
+  const [registry, blockchain] = await Promise.allSettled([
+    fetch(baseUrl.replace("/api/v1/TAR", "/swagger/index.html"), {
       signal: AbortSignal.timeout(2500),
-    });
-    return { reachable: true, url: baseUrl };
-  } catch {
-    return { reachable: false, url: baseUrl };
-  }
+    }).then((r) => r.ok),
+    fetch(process.env.BLOCKCHAIN_RPC_URL || "http://127.0.0.1:8545", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "eth_chainId",
+        params: [],
+      }),
+      signal: AbortSignal.timeout(2500),
+    }).then(async (r) => {
+      const body = await r.json();
+      return r.ok && !body.error && /^0x[0-9a-f]+$/i.test(body.result || "");
+    }),
+  ]);
+  const registryReachable =
+    registry.status === "fulfilled" && registry.value === true;
+  const blockchainReachable =
+    blockchain.status === "fulfilled" && blockchain.value === true;
+  return {
+    reachable: registryReachable && blockchainReachable,
+    registryReachable,
+    blockchainReachable,
+  };
 }

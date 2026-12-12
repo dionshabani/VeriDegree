@@ -44,9 +44,12 @@ export async function inspectCredential(record) {
   const tar = await readTar(record.tarId);
   const onChainChecksum = await chainChecksum(tar);
   const computedChecksum = checksum(tar.data);
-  const authentic = [tar.checksum, onChainChecksum].every(
-    (c) => c.toLowerCase() === computedChecksum.toLowerCase(),
-  );
+  const authentic =
+    tar.id === record.tarId &&
+    tar.data.credentialId === record.credentialId &&
+    [tar.checksum, onChainChecksum].every(
+      (c) => c.toLowerCase() === computedChecksum.toLowerCase(),
+    );
   return {
     tar,
     onChainChecksum,
@@ -119,6 +122,7 @@ export async function verifyDocument(record, bytes) {
   const proofOnChainChecksum = await chainChecksum(proofTar);
   const proofHash = checksum(proofTar.data);
   const proofValid =
+    proofTar.id === record.document.tarId &&
     [proofTar.checksum, proofOnChainChecksum].every(
       (c) => c.toLowerCase() === proofHash.toLowerCase(),
     ) &&

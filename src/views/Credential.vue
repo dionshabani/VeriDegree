@@ -63,9 +63,14 @@ async function disable(id: string) {
   }
 }
 async function copy() {
-  await navigator.clipboard.writeText(shareUrl.value);
-  copied.value = true;
-  setTimeout(() => (copied.value = false), 1500);
+  try {
+    await navigator.clipboard.writeText(shareUrl.value);
+    copied.value = true;
+    setTimeout(() => (copied.value = false), 1500);
+  } catch {
+    error.value =
+      "Copy is unavailable in this browser. Select and copy the sharing link.";
+  }
 }
 async function revoke() {
   busy.value = true;

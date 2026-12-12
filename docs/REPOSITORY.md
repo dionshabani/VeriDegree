@@ -16,7 +16,7 @@ Open http://localhost:5173/demo. Local demo account shortcuts appear only when S
 
 ## Hosted deployment
 
-Vercel runs the web application/API; it cannot run the Compellio containers. A separate persistent host must run the Registry and provide a blockchain RPC. Configure the Supabase project and server environment variables as described in DEPLOYMENT.md. Production needs an authenticated/private Registry ingress and durable coordination of writes before multiple serverless instances can issue concurrently. These are deployment requirements, not features provided by committing this source.
+Vercel serves the frontend and same-origin API proxy. A separate persistent host runs one Node API replica, the private Registry, and its blockchain RPC. Configure server-only secrets and persistent volumes as described in HOSTING.md and DEPLOYMENT.md. The API serializes writes centrally; do not scale it to multiple replicas. Supabase authentication/storage is optional.
 
 ## Upstream dependency
 

@@ -11,10 +11,22 @@ export const session = reactive<{
   user: User | null;
   mode: string;
   loaded: boolean;
-}>({ user: null, mode: "", loaded: false });
+  error: string;
+}>({ user: null, mode: "", loaded: false, error: "" });
 export async function loadSession() {
-  const result = await api<{ user: User | null; mode: string }>("/api/session");
-  Object.assign(session, result, { loaded: true });
+  try {
+    const result = await api<{ user: User | null; mode: string }>(
+      "/api/session",
+    );
+    Object.assign(session, result, { loaded: true, error: "" });
+  } catch (error) {
+    Object.assign(session, {
+      user: null,
+      mode: "unavailable",
+      loaded: false,
+      error: (error as Error).message,
+    });
+  }
 }
 export async function signOut() {
   await api("/api/logout", { method: "POST" });
