@@ -12,6 +12,10 @@ import { createClient } from "@supabase/supabase-js";
 const sessions = new Map();
 const demoEnabled =
   !process.env.VERCEL && !supabase && process.env.NODE_ENV !== "production";
+const managedLocal = !process.env.VERCEL && !supabase && process.env.MANAGED_LOCAL_AUTH === "true";
+const localAuth = demoEnabled || managedLocal;
+if (managedLocal && (!process.env.DATA_DIR || !process.env.BOOTSTRAP_ADMIN_EMAIL || (process.env.BOOTSTRAP_ADMIN_PASSWORD || "").length < 24)) throw new Error("Managed hosting requires persistent DATA_DIR and private administrator credentials (24+ characters).");
+const managedAdmin = managedLocal ? { id: "hosted-admin", email: process.env.BOOTSTRAP_ADMIN_EMAIL.toLowerCase(), role: "admin", approved: true, salt: "veridegree-managed-bootstrap", passwordHash: scryptSync(process.env.BOOTSTRAP_ADMIN_PASSWORD, "veridegree-managed-bootstrap", 64).toString("hex") } : null;
 const demoPassword = scryptSync(
   "VeriDegreeDemo2026!",
   "veridegree-local-demo",
@@ -40,7 +44,7 @@ const demoUsers = [
 ];
 const attempts = new Map();
 const issuerFile =
-  process.env.VD_ISSUERS_FILE || path.resolve("server/data/issuers.json");
+  process.env.VD_ISSUERS_FILE || path.resolve(process.env.DATA_DIR || "server/data", "issuers.json");
 let accountQueue = Promise.resolve();
 async function localIssuers() {
   try {
@@ -55,11 +59,11 @@ function localProfile(user) {
   return safe;
 }
 async function localUser(idOrEmail) {
-  return [...demoUsers, ...(await localIssuers())].find(
+  return [...(demoEnabled ? demoUsers : managedAdmin ? [managedAdmin] : []), ...(await localIssuers())].find(
     (user) => user.id === idOrEmail || user.email === idOrEmail,
   );
 }
-export const authMode = demoEnabled ? "local-demo" : "supabase";
+export const authMode = demoEnabled ? "local-demo" : managedLocal ? "local-managed" : "supabase";
 export function sessionCookie(token, age = 3600) {
   return `vd_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}${process.env.VERCEL || process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
 }
@@ -93,7 +97,7 @@ export async function login(req) {
     until: Date.now() + 900000,
   });
   let user, token;
-  if (demoEnabled) {
+  if (localAuth) {
     const account = await localUser(email);
     const hash = scryptSync(
       String(req.body.password || ""),
@@ -140,7 +144,7 @@ export async function identify(req, _res, next) {
   req.user = null;
   const token = tokenFrom(req);
   if (token) {
-    if (demoEnabled) {
+    if (localAuth) {
       const session = sessions.get(token);
       if (session?.expires > Date.now()) {
         try {
@@ -198,9 +202,9 @@ export async function logout(req) {
   if (token && supabase) await supabase.auth.admin.signOut(token, "local");
 }
 export async function issuerAccounts() {
-  if (demoEnabled)
+  if (localAuth)
     return [
-      ...demoUsers.filter((u) => u.role === "issuer"),
+      ...(demoEnabled ? demoUsers.filter((u) => u.role === "issuer") : []),
       ...(await localIssuers()),
     ].map(localProfile);
   const users = [];
@@ -216,7 +220,7 @@ export async function issuerAccounts() {
   return users;
 }
 export async function createIssuer(input, administrator) {
-  if (!demoEnabled) {
+  if (!localAuth) {
     if (!supabase)
       throw Object.assign(new Error("Configure Supabase Auth first."), {
         status: 503,
@@ -341,7 +345,7 @@ export async function activateIssuer({ accessToken, refreshToken, password }) {
   await client.auth.signOut();
 }
 export async function approveIssuer(id, approved) {
-  if (demoEnabled) {
+  if (localAuth) {
     const job = accountQueue
       .catch(() => {})
       .then(async () => {

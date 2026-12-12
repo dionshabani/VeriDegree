@@ -1,0 +1,3 @@
+FROM ghcr.io/foundry-rs/foundry:stable
+ENTRYPOINT ["anvil"]
+CMD ["--host", "::", "--port", "8545", "--chain-id", "31337", "--state", "/data/anvil.json", "--state-interval", "5"]

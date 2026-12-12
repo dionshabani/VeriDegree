@@ -1,7 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import path from "node:path";
-import { randomUUID, randomBytes, createHash } from "node:crypto";
+import { randomUUID, randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { parse } from "csv-parse/sync";
 import {
@@ -38,6 +38,15 @@ import {
 } from "./demo.js";
 export const app = express();
 app.disable("x-powered-by");
+app.get("/healthz", (_req, res) => res.json({ ready: true }));
+app.use("/api", (req, res, next) => {
+  if (process.env.PROXY_KEY) {
+    const supplied = Buffer.from(String(req.headers["x-veridegree-proxy-key"] || ""));
+    const expected = Buffer.from(process.env.PROXY_KEY);
+    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return res.status(403).json({ message: "Use the VeriDegree website to access this service." });
+  }
+  next();
+});
 app.use(express.json({ limit: "256kb" }));
 app.use((req, res, next) => {
   res

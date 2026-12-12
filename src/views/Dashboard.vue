@@ -164,7 +164,7 @@ onMounted(load);
       <p>
         {{
           t(
-            session.mode === "local-demo"
+            session.mode !== "supabase"
               ? "A secure local password will be shown once after creation."
               : "An account invitation will be sent to this email address.",
           )
