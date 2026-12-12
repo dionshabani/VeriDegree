@@ -1,0 +1,29 @@
+name: veridegree-registry
+services:
+  registry-api:
+    image: ghcr.io/compellio/dcap-web:v0.0.9
+    depends_on: [ethereum]
+    ports: ["6060:8080"]
+    environment:
+      DCAP__PrivateKey: "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+      DCAP__BlockchainUrl: "http://ethereum:8545/"
+      DCAP__BlockchainId: "31337"
+      DCAP__UriPrefix: "http://localhost:6060/api/v1/TAR/"
+      ASPNETCORE_ENVIRONMENT: Development
+    volumes: ["registry-data:/data"]
+  ethereum:
+    image: ghcr.io/foundry-rs/foundry:stable
+    entrypoint: ["anvil"]
+    command: ["--host", "0.0.0.0", "--state", "/state/anvil.json"]
+    stop_grace_period: 30s
+    user: root
+    ports: ["8545:8545"]
+    volumes: ["anvil-state:/state"]
+  explorer:
+    image: otterscan/otterscan:latest
+    depends_on: [ethereum]
+    ports: ["5100:80"]
+    environment: { ERIGON_URL: "http://127.0.0.1:8545" }
+volumes:
+  registry-data:
+  anvil-state:

@@ -1,0 +1,14 @@
+node_modules/
+.runtime/
+output/
+tmp/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.vercel/
+*.log
+server/data/*.json
+server/data/*.tmp
+!server/data/.gitkeep

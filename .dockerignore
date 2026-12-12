@@ -1,0 +1,11 @@
+.git
+node_modules
+.runtime
+dist
+output
+tmp
+.env
+.env.*
+server/data/*.json
+server/data/*.tmp
+.vercel

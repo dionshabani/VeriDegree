@@ -1,0 +1,42 @@
+{
+  "name": "veridegree",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "demo": "concurrently -n api,web -c blue,green \"node server/index.js\" \"vite --host 0.0.0.0\"",
+    "dev": "concurrently -n api,web -c blue,green \"node --watch server/index.js\" \"vite --host 0.0.0.0\"",
+    "build": "vue-tsc -b && vite build",
+    "start": "node server/index.js",
+    "vercel-build": "npm run build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.84.0",
+    "cors": "^2.8.5",
+    "csv-parse": "6.1.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "json-canonicalize": "^1.0.6",
+    "lucide-vue-next": "^0.468.0",
+    "pdfkit": "0.17.2",
+    "qrcode": "^1.5.4",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.5",
+    "@types/qrcode": "^1.5.5",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "concurrently": "^9.1.2",
+    "ganache": "7.9.2",
+    "prettier": "3.6.2",
+    "typescript": "~5.7.2",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8",
+    "vue-tsc": "^2.2.0"
+  }
+}
